@@ -80,7 +80,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}body{font-size:13px}
 #gl>button.p{font-size:16px!important;padding:6px}#gl .coin{font-size:14px}#pv{max-width:270px}
 #hud{zoom:.8}#toast{font-size:13px}
 #onl input{padding:5px;font-size:14px;text-align:center}.sala{font-size:16px!important;padding:14px 16px!important}
-#lb{width:100%;max-width:780px}.lg{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:8px;align-items:start}
+.ov #salas{display:flex;flex-direction:column;gap:6px;width:100%;align-items:center}#lb{width:100%;max-width:780px}.lg{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:8px;align-items:start}
 .lg>div{background:#0006;border:1px solid #3b4270;border-radius:12px;padding:5px;display:flex;flex-direction:column;align-items:center;gap:4px}
 .pl{display:flex;align-items:center;justify-content:space-between;gap:4px;width:100%;min-height:40px;background:#1b2038;border-radius:8px;padding:2px 6px}.pl canvas{width:50px;height:36px}
 .lg .row.c{justify-content:center;flex-wrap:nowrap}#big1{width:150px;height:108px}
@@ -109,7 +109,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}body{font-size:13px}
 </div>
 <div class="ov" id="onl" style="flex-direction:column;align-items:center;gap:6px;overflow:auto">
 <div class="row" style="justify-content:center"><h2>🏁 ONLINE</h2><input id="nick" maxlength="12" placeholder="Seu nome" style="width:130px"><button onclick="toGarage()">✕ Sair</button></div>
-<div id="ent" class="row" style="justify-content:center;margin-top:30px"><button class="p sala" onclick="createRoom(''+(1000+Math.random()*9000|0))">➕ Criar sala</button><input id="code" maxlength="4" inputmode="numeric" placeholder="código" style="width:90px"><button class="sala" onclick="joinRoom($('code').value.trim())">Entrar</button></div>
+<div id="ent" class="row" style="justify-content:center;margin-top:30px"><button class="p sala" onclick="createRoom(''+(1000+Math.random()*9000|0))">➕ Criar sala</button><div id="salas"></div></div>
 <div id="ost"></div><div id="lb"></div></div>
 <div class="ov" id="res">
   <div id="rwl"><h1 id="rt">Resultado</h1><div id="rw" class="coin"></div><button class="p" onclick="startRace(raceState.test)">Correr de novo</button><button onclick="toGarage()">Garagem</button></div>
@@ -918,8 +918,8 @@ const fix=p=>({name:clean(p.name),model:isMoto(p.model)?p.model:'focus',paint:Ma
 function nick(){const n=clean($('nick').value);if(!n){msg('Digite seu nome');return}try{localStorage.setItem('tr_nick',n)}catch(e){}return n}
 function unique(n,id){let r=n,k=2;while(ON.list.some(p=>p.id!==id&&p.name.toLowerCase()===r.toLowerCase()))r=n.slice(0,9)+' '+k++;return r}
 function show(id){document.querySelectorAll('.ov').forEach(e=>e.classList.remove('on'));$(id).classList.add('on')}
-function openOnline(){show('onl');try{if(!$('nick').value)$('nick').value=localStorage.getItem('tr_nick')||''}catch(e){}lobby()}
-function enterOnline(){openOnline();}
+function openOnline(){show('onl');setTimeout(watchRooms,0);try{if(!$('nick').value)$('nick').value=localStorage.getItem('tr_nick')||''}catch(e){}lobby()}
+function enterOnline(){openOnline()}
 function lib(ok){if(window.mqtt)return ok();$('ost').textContent='Conectando...';const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js';s.onload=ok;s.onerror=()=>{s.remove();$('ost').textContent='Sem internet'};document.head.appendChild(s)}
 const BROKER='wss://broker.emqx.io:8084/mqtt';
 function Peer(id){const me_=id||'g'+Math.random().toString(36).slice(2,10),links={},ev={},on=(o,h)=>{o.on=(k,f)=>h[k]=f;return o},emit=(h,k,a)=>h[k]&&h[k](a);
@@ -928,13 +928,23 @@ function Peer(id){const me_=id||'g'+Math.random().toString(36).slice(2,10),links
  function link(to,k){const h={},c=on({open:false,seen:Date.now()},h);c.send=d=>pub(to,{k,f:me_,d});c.close=()=>{if(!links[k])return;pub(to,{k,f:me_,x:1});end(c,k)};c.h=h;c.to=to;links[k]=c;return c}
  function end(c,k){delete links[k];c.open=false;emit(c.h,'close')}
  const beat=setInterval(()=>{for(const k in links){const c=links[k];if(!c.open)continue;pub(c.to,{k,f:me_,p:1});if(Date.now()-c.seen>20000)end(c,k)}},2000);
- const p=on({connect(to){const k=me_+'-'+Math.random().toString(36).slice(2,6),c=link(to,k);let n=0;const ask=()=>{if(links[k]&&!c.open&&n++<5){pub(to,{syn:1,k,f:me_});setTimeout(ask,1500)}};ask();return c},
+ const p=on({announce(o){pub('lista',o)},connect(to){const k=me_+'-'+Math.random().toString(36).slice(2,6),c=link(to,k);let n=0;const ask=()=>{if(links[k]&&!c.open&&n++<5){pub(to,{syn:1,k,f:me_});setTimeout(ask,1500)}};ask();return c},
   destroy(){clearTimeout(fail);clearInterval(beat);for(const k in links)links[k].close();m.end()}},ev);
  m.on('connect',()=>m.subscribe('tunarace/'+me_,e=>{if(!e&&!opened){opened=1;emit(ev,'open')}}));
  m.on('message',(t,raw)=>{let o;try{o=JSON.parse(raw)}catch(e){return}let c=links[o.k];
   if(o.syn){if(!c){c=link(o.f,o.k);emit(ev,'connection',c);c.open=true}pub(o.f,{k:o.k,f:me_,ack:1});return}
   if(!c)return;c.seen=Date.now();if(o.x)end(c,o.k);else if(o.ack){if(!c.open){c.open=true;emit(c.h,'open')}}else if(o.d)emit(c.h,'data',o.d)});
  return p}
+const ROOMS={};let scan=null;
+function watchRooms(){lib(()=>{if(scan||ON.peer||!$('onl').classList.contains('on'))return;$('ost').textContent='';
+ const m=scan=mqtt.connect(BROKER,{clientId:'tr_l'+Math.random().toString(36).slice(2),connectTimeout:8000});
+ m.on('connect',()=>m.subscribe('tunarace/lista',()=>{}));
+ m.on('message',(t,raw)=>{try{const o=JSON.parse(raw);if(/^\d{4}$/.test(o.code))ROOMS[o.code]={...o,at:Date.now()};listRooms()}catch(e){}});listRooms()})}
+function listRooms(){const el=$('salas');if(!el)return;const l=Object.values(ROOMS).filter(r=>Date.now()-r.at<6000);
+ el.innerHTML=l.length?l.map(r=>{const off=r.busy||r.n>=r.max;return`<button class="sala" ${off?'disabled style="opacity:.5"':''} onclick="joinRoom('${r.code}')">🏁 Sala de ${clean(r.name)||'?'} · ${r.n|0}/${r.max|0} ${r.busy?'· correndo':r.n>=r.max?'· cheia':''}</button>`}).join(''):'<p>Procurando salas abertas...</p>'}
+setInterval(()=>{const on=$('onl').classList.contains('on');
+ if(ON.peer&&ON.host&&ON.list.length&&ON.peer.announce)ON.peer.announce({code:ON.code,name:ON.list[0].name,n:ON.list.length,max:ON.max,busy:mode==='race'||ON.count?1:0});
+ if(scan&&(!on||ON.peer)){scan.end();scan=null}else if(on&&!ON.peer){scan?listRooms():window.mqtt&&watchRooms()}},2000);
 function dropPeer(){const p=ON.peer;ON.peer=null;ON.links={};ON.list=[];ON.count=0;clearInterval(ON.iv);if(p)p.destroy()}
 function newPeer(id,open,taken){lib(()=>{dropPeer();const p=ON.peer=id?new Peer(id):new Peer();p.on('open',open);p.on('error',e=>{if(ON.peer!==p)return;if(taken&&e.type==='unavailable-id'){dropPeer();return taken()}dropPeer();msg('Falha na conexão: '+e.type);openOnline()})})}
 const post=(c,m)=>{if(c&&c.open)c.send(m)},all=(m,not)=>{for(const k in ON.links)if(+k!==not)post(ON.links[k],m)};
@@ -945,7 +955,7 @@ function createRoom(code){const n=nick();if(!n)return;ON.host=1;ON.id=0;newPeer(
   else if(!id)return;else if(d.t==='chat')say(id,d.i);else if(d.t==='s'){d.id=id;state(d);all(d,id)}});
   c.on('close',()=>{if(!id||!ON.links[id])return;delete ON.links[id];ON.list=ON.list.filter(p=>p.id!==id);if(ON.count){clearInterval(ON.iv);ON.count=0}all({t:'left',id});gone(id);sync()})})},()=>joinRoom(code))}
 function joinRoom(code){const n=nick();if(!n)return;if(!/^\d{4}$/.test(code)){msg('Digite os 4 números da sala');return}ON.host=0;newPeer(null,()=>{$('ost').textContent='Procurando a sala '+code+'...';const c=ON.peer.connect('tunarace-v6-'+code,{reliable:true});ON.links={0:c};ON.code=code;
- setTimeout(()=>{if(ON.links[0]===c&&!c.open){dropPeer();openOnline();msg('Sala não encontrada. Confira o código e se o criador está com o jogo aberto')}},9000);
+ setTimeout(()=>{if(ON.links[0]===c&&!c.open){dropPeer();openOnline();msg('Essa sala não respondeu. O criador precisa estar com o jogo aberto')}},9000);
  c.on('open',()=>{$('ost').textContent='';ON.my.ready=0;post(c,{t:'me',p:{...ON.my,name:n}})});c.on('data',d=>{
   if(d.t==='lob'){ON.list=d.list;ON.max=d.max;ON.trk=d.trk;ON.len=d.len;ON.gm=d.gm;ON.n=d.n;ON.champ=d.champ;ON.count=d.count;ON.id=d.you;lobby()}else if(d.t==='go')goOn(d);else if(d.t==='s')state(d);else if(d.t==='chat')msg(clean(d.name)+': '+CHAT[d.i|0]);else if(d.t==='left')gone(d.id);else if(d.t==='no'){dropPeer();msg(d.why);openOnline()}});
  c.on('close',()=>{if(ON.links[0]===c){msg('A sala foi encerrada');toGarage()}})})}
@@ -956,7 +966,7 @@ function chat(i){ON.host?say(0,i):post(ON.links[0],{t:'chat',i})}
 function rule(k,v){if(!ON.host||ON.count)return;ON[k]=k==='max'?Math.max(v,ON.list.length):v;sync()}
 function lobby(){const inn=ON.peer&&ON.list.length;$('ent').style.display=inn?'none':'';if(!inn){$('lb').innerHTML='';return}
  const b=(on,txt,fn,cl)=>`<button class="${on?'on':''} ${cl||''}" ${ON.count?'disabled':''} onclick="${fn}">${txt}</button>`,m=ON.my,V=['focus','moto','cb','faisca','poeira','raio'],i=V.indexOf(m.model),T=[-1,0,1,2,3,4,5],t=T.indexOf(ON.trk);
- $('lb').innerHTML=`<div class="lg"><div><b>Sala <span style="font-size:22px;color:#ffd23c">${ON.code}</span> · ${ON.list.length}/${ON.max}</b><button onclick="copyCode()">📋 Copiar código</button><small>Campeonato: ${ON.n||0}/5 corridas</small>${ON.champ?`<b>🏆 Campeão: ${clean(ON.champ)}</b>`:''}`+
+ $('lb').innerHTML=`<div class="lg"><div><b>Sala de ${clean(ON.list[0].name)} · ${ON.list.length}/${ON.max}</b><small>Campeonato: ${ON.n||0}/5 corridas</small>${ON.champ?`<b>🏆 Campeão: ${clean(ON.champ)}</b>`:''}`+
  [0,1,2,3].slice(0,ON.max).map(k=>{const p=ON.list[k];return p?`<div class="pl"><canvas id="pc${p.id}" width="100" height="72"></canvas><span>${p.id===0?'👑 ':''}${clean(p.name)}<br><small>${MODELS[p.model||'focus'].name} · ${p.pts|0} pts</small></span><b>${p.ready?'✅':'🔧'}</b></div>`:'<div class="pl" style="opacity:.4">esperando...</div>'}).join('')+'</div>'+
  `<div><div class="row c">${b(0,'◀',`mine('model','${V[(i+V.length-1)%V.length]}')`)}<canvas id="big1" width="200" height="144"></canvas>${b(0,'▶',`mine('model','${V[(i+1)%V.length]}')`)}</div><b>${MODELS[m.model].name}</b><div>`+
  PAINTS.slice(0,9).map((p,k)=>`<button aria-label="cor ${k+1}" onclick="mine('paint',${k})" style="width:22px;height:22px;min-width:0;padding:0;margin:1px;background:${k?p.c:'#14352f'};border:2px solid ${m.paint===k?'#fff':'#0006'}"></button>`).join('')+
