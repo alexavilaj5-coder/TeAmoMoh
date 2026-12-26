@@ -85,6 +85,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}body{font-size:13px}
 .pl{display:flex;align-items:center;justify-content:space-between;gap:4px;width:100%;min-height:40px;background:#1b2038;border-radius:8px;padding:2px 6px}.pl canvas{width:50px;height:36px}
 .lg .row.c{justify-content:center;flex-wrap:nowrap}#big1{width:150px;height:108px}
 .ov button.play{width:100%;font-size:22px;padding:12px;background:linear-gradient(#ffb12b,#e2560a);border-color:#ffe09a}
+.ms{background:#1b2038;border:1px solid #3b4270;border-radius:10px;padding:5px 8px;margin-bottom:5px}.hb{flex:none;width:100%;max-width:270px}
 </style>
 </head>
 <body>
@@ -102,7 +103,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}body{font-size:13px}
     <div><b id=cn></b></div>
     <canvas id="pv" width="680" height="340"></canvas>
     <button class="p" style="font-size:20px;padding:10px 30px" onclick="startRace()">🏁 Largar!</button>
-    <div class="row duo"><button class="on1" onclick="enterOnline()">🌐 Online</button><button class="tt" onclick="toggleTest()"></button></div>
+    <button class="hb" onclick="openHist()">📖 História e missões</button><div class="row duo"><button class="on1" onclick="enterOnline()">🌐 Online</button><button class="tt" onclick="toggleTest()"></button></div>
     <button onclick="goFull()">⛶ Tela cheia (trava deitado)</button>
   </div>
   <div id="gr"></div>
@@ -111,6 +112,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}body{font-size:13px}
 <div class="row" style="justify-content:center"><h2>🏁 ONLINE</h2><input id="nick" maxlength="12" placeholder="Seu nome" style="width:130px"><button onclick="toGarage()">✕ Sair</button></div>
 <div id="ent" class="row" style="justify-content:center;margin-top:30px"><button class="p sala" onclick="createRoom(''+(1000+Math.random()*9000|0))">➕ Criar sala</button><div id="salas"></div></div>
 <div id="ost"></div><div id="lb"></div></div>
+<div class="ov" id="hist" style="flex-direction:column;gap:6px"><div class="row" style="justify-content:space-between"><h2>📖 HISTÓRIA</h2><button onclick="toGarage()">✕ Voltar</button></div>
+<div style="display:grid;grid-template-columns:1fr 1.6fr;gap:8px;overflow:auto;text-align:left;align-items:start"><div id="hd"></div><div id="hr"></div></div></div>
 <div class="ov" id="res">
   <div id="rwl"><h1 id="rt">Resultado</h1><div id="rw" class="coin"></div><button class="p" onclick="again()">Revanche</button><button onclick="toGarage()">Garagem</button></div>
   <div id="rwr"><div id="rl" style="display:flex;flex-direction:column;gap:6px"></div></div>
@@ -719,7 +722,7 @@ const newM=()=>({st:0,early:0,react:0,vmax:0,t100:0,coins:0});
 /* init = mensagem race_init: {seed,test,lvl,night,players:[{slot,name,model,paint,neon,stripe,rf,wing,sus,stat,cv,pne,bar,risk,perfBonus,remote}]} */
 function initRace(rs,init){FIN=LEN[init.len??EX.len??1];init={...init,players:init.players.map(p=>{const t=TRAIT[p.model];return t?{...p,stat:{...p.stat,spd:p.stat.spd+t[0],acc:p.stat.acc+t[1]}}:p})};
   const rng=mul32(init.seed),shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=(rng()*(i+1))|0;[a[i],a[j]]=[a[j],a[i]]}return a};
-  const pl=init.players,nb=init.test||init.online||init.grau?0:4-pl.length,out=[];
+  const pl=init.players,RI=init.rival,nb=init.test||init.online||init.grau?0:RI?1:4-pl.length,out=[];
   pl.forEach((p,i)=>{const c=mkCar(p.stat,p.paint,p.neon,3-i,p.name,0,{stripe:p.stripe,rf:p.rf,wing:p.wing,sus:p.sus,model:p.model,remote:p.remote?1:0});
     c.s0.acc*=p.cv/121*(1+.04*p.pne);c.s0.top*=Math.cbrt(p.cv/121);
     Object.assign(c,{slot:p.slot,perfBonus:p.perfBonus||0,brk:init.test?0:(p.risk?1:0),input:{G:0,N:0},m:newM()});out.push(c)});
@@ -728,9 +731,10 @@ function initRace(rs,init){FIN=LEN[init.len??EX.len??1];init={...init,players:in
     let pts=clamp(init.lvl,6,27)-6;const s=[2,2,2];while(pts>0){const j=(rng()*3)|0;if(s[j]<8){s[j]++;pts--}}
     const mdl=models[i],st=(rng()*5)|0,b=mkCar({spd:s[0],acc:s[1],nit:s[2]},pal[i],init.night&&FEATURES.neon?['#ff2bd6','#a6ff00',null][i]:null,i,'Bot '+names[i]+' ('+MODELS[mdl].name+')',1,
       {stripe:FEATURES.stripes?st:0,wing:MODELS[mdl].wing?(i%2):0,model:mdl,skill:.95+rng()*.08});
-    b.s0.acc*=1+(bs-1)*.5;b.s0.top*=1+(Math.cbrt(bs)-1)*.5;b.nitX=ST0+(FIN-ST0)*(.3+rng()*.35);b.input={G:1,N:0};b.m=newM();out.push(b)}
+    b.s0.acc*=1+(bs-1)*.5;b.s0.top*=1+(Math.cbrt(bs)-1)*.5;b.nitX=ST0+(FIN-ST0)*(.3+rng()*.35);
+    if(RI){Object.assign(b,{name:RI.n,model:RI.m,paint:RI.p,cu:RI.cu,wing:0});b.s0.acc*=RI.f;b.s0.top*=Math.cbrt(RI.f)}b.input={G:1,N:0};b.m=newM();out.push(b)}
   const list=[];for(let i=1;i*420<FIN-300;i++)list.push({x:ST0+i*420,blue:i%4===0,got:{}});
-  Object.assign(rs,{seed:init.seed,tick:0,t:0,cars:out,list,events:[],lastSec:0,goFired:0,test:init.test?1:0,online:init.online?1:0,grau:init.grau?1:0,sc:init.sc??EX.sc??0,warn:pl[0].risk,bar:pl[0].bar,bet:0});return rs}
+  Object.assign(rs,{seed:init.seed,tick:0,t:0,cars:out,list,events:[],lastSec:0,goFired:0,test:init.test?1:0,online:init.online?1:0,grau:init.grau?1:0,rival:init.rival?RV:0,sc:init.sc??EX.sc??0,warn:pl[0].risk,bar:pl[0].bar,bet:0});return rs}
 /* UM passo fixo. Eventos (coin/perfect/break/finish) saem em rs.events — quem aplica efeito econômico é o cliente hoje e o SERVIDOR no online. */
 function stepRace(rs,dt){
   rs.tick++;rs.t+=dt*1000;const now=rs.t,go=now>=COUNTDOWN,sec=Math.ceil((COUNTDOWN-now)/1000),ev=rs.events;
@@ -826,24 +830,24 @@ function startRace(test){$('emo').style.display='none';if(ON.peer){openOnline();
   const E=ecu();
   net.joinRoom('local',{name:'Você',model:me.model,paint:me.paint,neon:FEATURES.neon?NEONC[me.neon]:null,stripe:FEATURES.stripes?me.stripe:0,rf:RIMS[me.rim].f,wing:me.wing,sus:me.sus,
     stat:{spd:me.spd,acc:me.acc,nit:me.nit},cv:E.cv,bar:E.bar,pne:me.pne,risk:E.risk.length,perfBonus:PERFECT()},
-    {grau:SG,test:!!test,lvl:used()+[-2,0,2][me.diff],night:me.night})}
+    {...(RV?{rival:RIV[RV-1],len:RIV[RV-1].len,sc:RIV[RV-1].sc}:{}),grau:SG,test:!!test,lvl:used()+[-2,0,2][me.diff],night:me.night})}
 net.on('race_init',m=>{
   initRace(raceState,m);cars=raceState.cars;P=cars[m.local||0];keys.G=keys.N=keys.W=0;$('bW').style.display=$('bR').style.display=isMoto(P.model)?'':'none';$('gtx').textContent='';g.canvas.style.transform='';keys.R=keys.F=keys.B=keys.C=0;acc=0;
   Object.assign(clientState,{t0:performance.now()-(me.night?23000:3000),rain:Math.random()<.3,NIGHT:me.night,shown:false,parts:[],shake:0});
   if(me.bet&&!m.test&&!m.online){/* [SERVER-AUTH] aposta (bet): o servidor deve debitar/escrow */if(pay(me.bet)){raceState.bet=me.bet;save()}else msg('Sem moedas para a aposta')}
   mode='race'});
-function toGarage(){$('emo').style.display='none';SG=0;leaveOnline();flushRec();g.canvas.style.transform='';mode='garage';document.querySelectorAll('.ov').forEach(e=>e.classList.remove('on'));$('garage').classList.add('on');
+function toGarage(){RV=0;$('emo').style.display='none';SG=0;leaveOnline();flushRec();g.canvas.style.transform='';mode='garage';document.querySelectorAll('.ov').forEach(e=>e.classList.remove('on'));$('garage').classList.add('on');
   $('hud').style.display='none';$('ctl').classList.remove('on');$('bk').style.display='none';$('big').textContent='';$('sub').textContent='';if(AC&&engG)engG.gain.setTargetAtTime(0,AC.currentTime,.05);garage()}
-function soloGrau(){if(!isMoto(me.model)){msg('Escolha uma moto primeiro');return}SG=1;startRace()}
+function soloGrau(){if(!isMoto(me.model)){msg('Escolha uma moto primeiro');return}SG=1;RV=0;startRace()}
 let SG=0;
 function finish(rk,pos){if(raceState.grau&&!raceState.online){flushRec();g.canvas.style.transform='';const m=(P.pts||0)|0;if(m>(EX.grec||0)){EX.grec=m;saveEX()}
- gainRep(m/10);$('rt').textContent='Modo grau: '+m+' m';$('rw').textContent='Recorde: '+(EX.grec||0)+' m';$('rl').innerHTML='';document.querySelectorAll('.ov').forEach(e=>e.classList.remove('on'));$('res').classList.add('on');$('ctl').classList.remove('on');if(AC&&engG)engG.gain.setTargetAtTime(0,AC.currentTime,.05);return}flushRec();g.canvas.style.transform='';if(raceState.online){ON.done=1;showOn();return}
+ gainRep(m/10);tally({grau:m});$('rt').textContent='Modo grau: '+m+' m';$('rw').textContent='Recorde: '+(EX.grec||0)+' m';$('rl').innerHTML='';document.querySelectorAll('.ov').forEach(e=>e.classList.remove('on'));$('res').classList.add('on');$('ctl').classList.remove('on');if(AC&&engG)engG.gain.setTargetAtTime(0,AC.currentTime,.05);return}flushRec();g.canvas.style.transform='';if(raceState.online){ON.done=1;showOn();return}
   const st=`Reação: ${P.m.st?(P.m.react/1000).toFixed(2)+'s':'—'}<br>0–100 km/h: ${P.m.t100?(P.m.t100/1000).toFixed(2)+'s':'—'}<br>Velocidade máx.: ${Math.round(P.m.vmax)} km/h`;
   if(raceState.test){$('rt').textContent='🧪 Teste de pista';$('rl').innerHTML=`<div class="rr me"><span>Tempo</span><span>${(P.fin/1000).toFixed(2)}s</span></div><div class="rr"><span>Potência</span><span>${ecu().cv} cv</span></div>`;
     $('rw').innerHTML=st+(raceState.warn?'<br><span style="color:#ff6b6b">⚠ Na corrida real o motor quebraria com esse acerto</span>':'<br>Motor seguro ✅');
     document.querySelectorAll('.ov').forEach(e=>e.classList.remove('on'));$('res').classList.add('on');$('ctl').classList.remove('on');if(AC&&engG)engG.gain.setTargetAtTime(0,AC.currentTime,.05);return}
   const base=Math.round((40+(4-pos)*30+(pos===1?40:0))*[.8,1,1.5][me.diff]);
-  me.streak=pos===1?me.streak+1:0;rep_();me.cr++;if(pos===1)me.cv++;gainRep(pos===1?30:10);
+  me.streak=pos===1?me.streak+1:0;rep_();me.cr++;if(pos===1)me.cv++;gainRep(pos===1?30:10);if(!raceState.test)raceTally(pos);
   const combo=Math.min(5,Math.max(0,me.streak-1))*20,win=pos===1?raceState.bet*3:0;
   let mis=0;for(const [k,l,n] of MIS)if(me[k]>=n*(me[l]+1)){mis+=150*(me[l]+1);me[k]=0;me[l]++}
   const gain=base+P.m.coins+combo+win+mis;me.coins+=gain;let rec='<br>'+st;
@@ -851,7 +855,7 @@ function finish(rk,pos){if(raceState.grau&&!raceState.online){flushRec();g.canva
   if(win)rec+='<br>Aposta ganha: +'+win;
   if(mis)rec+='<br>Missão completa: +'+mis;
   if(!me.best||P.fin<me.best)me.best=P.fin;
-  if(EX.trk!==TRACKS.length-1&&(!EX.b2[recK()]||P.fin<EX.b2[recK()])){EX.b2[recK()]=P.fin;saveEX();rec+='<br>🏆 Novo recorde em '+TRACKS[EX.trk][0]+': '+(P.fin/1000).toFixed(2)+'s'}
+  if(!raceState.rival&&EX.trk!==TRACKS.length-1&&(!EX.b2[recK()]||P.fin<EX.b2[recK()])){EX.b2[recK()]=P.fin;saveEX();rec+='<br>🏆 Novo recorde em '+TRACKS[EX.trk][0]+': '+(P.fin/1000).toFixed(2)+'s'}
   save();
   $('rt').textContent=pos===1?'🏆 Vitória!':pos+'º lugar';
   $('rl').innerHTML=rk.map((c,i)=>`<div class="rr${c===P?' me':''}"><b>${i+1}º</b><span>${c.name}</span><span>${c.fin?(c.fin/1000).toFixed(2)+'s':'...'}</span></div>`).join('');
@@ -904,7 +908,7 @@ function wheelie(c){const now=performance.now(),dt=Math.min(.05,(now-(c.wt||now)
  c.gv=((c.gv||0)+acc*dt)*(1-dt*1.6);c.gr=a+c.gv*dt;
  if(c.gr<=0){c.gr=0;c.gv=c.gv<-1.2?-c.gv*.22:0}
  let flip=0;if(c.gr>=MAX){flip=c.gv>1.7;c.gr=MAX;c.gv=0}if(c.gr>=MAX-.06){if((c.st=(c.st||0)+dt)>.35)flip=1}else c.st=0; /* raspou um pouco, virou */
- if(flip){c.down=2;c.pts=c.pts||0;c.gd=0;beep(60,.4,.3,'sawtooth');return}
+ if(flip){c.flips=(c.flips||0)+1;c.down=2;c.pts=c.pts||0;c.gd=0;beep(60,.4,.3,'sawtooth');return}
  c.scrape=on&&c.gr>MAX-.06;
  if(on&&c.gr>.55)c.nit=Math.min(1,c.nit+dt*(c.scrape?.3:.18)); /* grau bem dado enche o nitro */
  if(on&&c.gr>.45){c.gt=(c.gt||0)+dt*(c.scrape?3:1);if(c.gt>=1){c.gt-=1;c.m.coins+=2}}
@@ -999,7 +1003,7 @@ const order=()=>{const r=rankRace(raceState).slice();return raceState.grau?r.sor
 function champ(){const r=order().filter(c=>!c.gone);r.forEach((c,i)=>{const p=ON.list.find(p=>p.id===c.pid);if(p)p.pts=(p.pts||0)+[10,7,5,3][i]});
  if(++ON.n>=5){const w=ON.list.slice().sort((a,b)=>(b.pts||0)-(a.pts||0))[0];ON.champ=w?w.name:'';ON.n=0;ON.list.forEach(p=>p.pts=0)}else ON.champ=''}
 function backLobby(){clearTimeout(ON.bk);ON.bk=0;if(!ON.peer||!ON.done)return;ON.done=0;mode='garage';g.canvas.style.transform='';$('hud').style.display='none';$('ctl').classList.remove('on');$('bk').style.display='none';$('sem').style.display='none';$('gtx').textContent='';flushRec();if(ON.host)champ();openOnline();if(ON.host)sync()}
-function showOn(){if(!ON.got){ON.got=1;gainRep(order()[0]===P?30:10)}if(!ON.bk)ON.bk=setTimeout(backLobby,30000);if(cars.every(c=>c.fin||c.gone)&&!ON.soon){ON.soon=1;clearTimeout(ON.bk);ON.bk=setTimeout(backLobby,6000)}const rk=order().sort((a,b)=>(a.gone||0)-(b.gone||0));$('rt').textContent=rk[0].fin?(rk[0]===P?'🏆 Você venceu!':rk[0].name+' venceu'):'Resultado';$('rw').textContent='Online: não altera moedas nem recordes';
+function showOn(){if(!ON.got){ON.got=1;gainRep(order()[0]===P?30:10);raceTally(order()[0]===P&&cars.length>1?1:2)}if(!ON.bk)ON.bk=setTimeout(backLobby,30000);if(cars.every(c=>c.fin||c.gone)&&!ON.soon){ON.soon=1;clearTimeout(ON.bk);ON.bk=setTimeout(backLobby,6000)}const rk=order().sort((a,b)=>(a.gone||0)-(b.gone||0));$('rt').textContent=rk[0].fin?(rk[0]===P?'🏆 Você venceu!':rk[0].name+' venceu'):'Resultado';$('rw').textContent='Online: não altera moedas nem recordes';
  $('rl').innerHTML=rk.map((c,i)=>`<div class="rr${c===P?' me':''}"><b>${i+1}º</b><span>${clean(c.name)}</span><span>${c.gone?'saiu':!c.fin?'...':raceState.grau?((c.pts||0)|0)+' m de grau':(c.fin/1000).toFixed(2)+'s'}</span></div>`).join('');
  show('res');$('ctl').classList.remove('on');if(AC&&engG)engG.gain.setTargetAtTime(0,AC.currentTime,.05)}
 function leaveOnline(){clearTimeout(ON.bk);ON.bk=ON.soon=ON.done=0;dropPeer();ON.my.ready=0;if(ON.prev!==null){EX.trk=ON.prev;ON.prev=null}$('sem').style.display='none'}
@@ -1024,6 +1028,31 @@ function scenery(s,W,top,cx,sc,night){if(!s)return;g.save();g.beginPath();g.move
  if(s===2){hills(night?'#173a22':'#7fae4a',40,30,230,.15);hills(night?'#0f2c19':'#4f8a34',22,5,140,.3);each(330,.7,x=>{box('#e9dcc3',x,Y-46,56,36);g.fillStyle='#a8432c';g.beginPath();g.moveTo(x-8,Y-46);g.lineTo(x+28,Y-72);g.lineTo(x+64,Y-46);g.fill();box('#5a3a22',x+22,Y-30,12,20)});each(120,.7,x=>box('#6b4526',x,Y-20,5,20))}
  if(s===3){hills(night?'#202844':'#8b9bb8',90,40,260,.08);hills(night?'#152b2c':'#41705a',55,10,170,.2);each(70,.6,x=>{g.fillStyle=night?'#0b1f17':'#1f4d33';g.beginPath();g.moveTo(x,Y-58);g.lineTo(x+18,Y-6);g.lineTo(x-18,Y-6);g.fill()})}
  g.restore()}
+/* modo história: rivais originais + missões do dia */
+let RV=0;
+const R=(n,m,p,f,len,sc,pay,k,v,fala,hel)=>({n,m,p,f,len,sc,pay,k,v,fala,cu:{h:hel,r:0}});
+const RIV=[R('Tico Foguete','faisca',3,.9,0,0,300,'races',1,'Primeira vez aqui? Larga e vê.',2),
+ R('Bia Poeira','poeira',5,.94,0,1,450,'wins',1,'Na areia da orla ninguém me pega.',5),
+ R('Nandão','focus',1,.97,1,0,600,'races',2,'Meu Focus não perde pra novato.',1),
+ R('Kaká do Grau','moto',2,1,1,2,800,'grau',50,'Quero ver empinar antes de correr.',3),
+ R('Jê Relâmpago','raio',4,1.03,1,2,1000,'wins',2,'Piscou, perdeu.',4),
+ R('Duda Asfalto','gt',6,1.06,1,3,1300,'grau',150,'A serra é minha.',0),
+ R('Mestre Zóio','cb',8,1.09,2,3,1700,'long',1,'Pista longa separa menino de piloto.',1),
+ R('O Chefe','gt',8,1.13,2,0,3000,'wins',3,'Chegou longe. Agora acabou.',1)];
+const MT={races:'Termine # corrida(s)',wins:'Vença # corrida(s)',grau:'Dê # m de grau',clean:'Termine # corrida(s) de moto sem virar',long:'Vença # corrida(s) na pista longa'};
+const DAILY=[['races',3,200],['wins',2,300],['grau',100,250],['clean',2,200],['long',1,250]];
+function story(){EX.step=EX.step||0;EX.prog=EX.prog||{};const d=new Date().toDateString();if(!EX.dia||EX.dia.d!==d)EX.dia={d,c:{},ok:[]};return EX}
+const dailies=()=>{const s=[...story().dia.d].reduce((a,c)=>a+c.charCodeAt(0),0);return[0,1,2].map(i=>DAILY[(s+i*2)%DAILY.length])};
+function tally(ev){story();for(const k in ev){const v=ev[k]|0;EX.prog[k]=(EX.prog[k]||0)+v;EX.dia.c[k]=(EX.dia.c[k]||0)+v}
+ for(const [k,v,pay] of dailies())if(!EX.dia.ok.includes(k)&&(EX.dia.c[k]||0)>=v){EX.dia.ok.push(k);me.coins+=pay;gainRep(30);save();msg('✅ Missão do dia: +🪙'+pay)}saveEX()}
+function raceTally(pos){const win=pos===1?1:0;tally({races:1,wins:win,grau:P.pts||0,clean:isMoto(P.model)&&!P.flips?1:0,long:win&&FIN===LEN[2]?1:0});
+ const i=raceState.rival;if(i&&win&&i-1===EX.step){const r=RIV[i-1];EX.step++;EX.prog={};me.coins+=r.pay;gainRep(60);save();saveEX();msg('🏆 Venceu '+r.n+': +🪙'+r.pay)}}
+const bar=(a,v)=>`<div style="height:6px;background:#0008;border-radius:4px;width:100%"><div style="height:6px;border-radius:4px;background:#3dff8a;width:${Math.min(100,a/v*100)}%"></div></div><small>${Math.min(a|0,v)}/${v}</small>`;
+function openHist(){story();saveEX();document.querySelectorAll('.ov').forEach(e=>e.classList.remove('on'));$('hist').classList.add('on');
+ $('hd').innerHTML='<h3>Missões de hoje</h3>'+dailies().map(([k,v,pay])=>`<div class="ms">${EX.dia.ok.includes(k)?'✅ ':''}${MT[k].replace('#',v)} · 🪙${pay}${bar(EX.dia.ok.includes(k)?v:EX.dia.c[k]||0,v)}</div>`).join('');
+ $('hr').innerHTML='<h3>Lista dos rivais · '+EX.step+'/8 vencidos</h3>'+RIV.map((r,i)=>[i<EX.step?i+8:i,((r,i)=>{const done=i<EX.step,cur=i===EX.step,a=EX.prog[r.k]||0,ok=a>=r.v;
+  return`<div class="ms" style="${done||cur?'':'opacity:.45'}${cur?';border:2px solid #ffb12b':''}"><b>#${8-i} ${done?'✅':cur?'':'🔒'} ${r.n}</b> · ${MODELS[r.m].name} · ${LENN[r.len]} · 🪙${r.pay}${cur?`<br><i>“${r.fala}”</i><br>Missão: ${MT[r.k].replace('#',r.v)}${bar(a,r.v)}${ok?`<button class="p" onclick="rivalRace(${i+1})">⚔ Desafiar</button>`:''}`:''}</div>`})(r,i)]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join('')+(EX.step>=8?'<h3>🏆 Você é o número 1!</h3>':'')}
+function rivalRace(i){SG=0;RV=i;startRace()}
 function press(id,on,off){const e=$(id);
   e.addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();try{e.setPointerCapture(ev.pointerId)}catch(_){}on();e.classList.add('d')});
   ['pointerup','pointercancel','lostpointercapture'].forEach(n=>e.addEventListener(n,ev=>{ev.preventDefault();if(off)off();e.classList.remove('d')}));
