@@ -143,6 +143,8 @@ button.on,button.p,#gr button.on{background:linear-gradient(#ffab33,#d9700a);bor
 .goal{width:270px;font-size:12px;background:#1f2329;border:1px solid #3a4048;border-radius:10px;padding:5px 10px}
 .gb{width:66px;height:66px;font-size:24px;background:radial-gradient(circle at 35% 30%,#8b93a3,#2b303a)}.gb small{font-size:9px}
 #garage.go{pointer-events:none}#garage.go #gr,#garage.go aside,#garage.go #shade,#garage.go header{opacity:0;transition:opacity .25s}
+#gr nav.main{gap:7px}#gr nav.main button{padding:clamp(5px,1.7vh,12px) 18px!important;border-left-width:5px}
+#gr nav.main b{font-size:clamp(20px,6.6vh,32px)!important;line-height:1.05}#gr nav.main small{font-size:clamp(11px,3vh,14px)!important}
 </style>
 </head>
 <body>
@@ -154,7 +156,7 @@ button.on,button.p,#gr button.on{background:linear-gradient(#ffab33,#d9700a);bor
 <div id="rot"><div>📱</div>Gire o celular<br>Este jogo é na horizontal</div>
 
 <div class="ov on" id="garage"><canvas id="pv"></canvas><div id="shade"></div>
-<header><div class="logo">TUNA<b>RACE</b><small>v12</small></div><div class="coin" id="gc"></div><button onclick="goFull()" aria-label="Tela cheia">⛶</button></header>
+<header><div class="logo">TUNA<b>RACE</b><small>v13</small></div><div class="coin" id="gc"></div><button onclick="goFull()" aria-label="Tela cheia">⛶</button></header>
 <div id="gr"></div>
 <aside><div id="info"><div id="cn"></div><div id="stats"></div></div><button class="go" onclick="goRace()">Correr</button></aside></div>
 <div id="intro" onclick="startGame()"><div class="logo">TUNA<b>RACE</b></div><span>Toque para começar</span></div>
@@ -810,7 +812,7 @@ function garage(){
   $('cn').innerHTML=MODELS[me.model].name+' <span style="opacity:.7;font-size:13px">· '+ecu().cv+' cv</span>';
   $('stats').innerHTML=[['Potência',ecu().cv/4],['Final',me.spd*12.5],['Arrancada',me.acc*12.5],['Nitro',me.nit*12.5]].map(([n,v])=>`<span>${n}<i style="--v:${Math.min(100,v)}%"></i></span>`).join('');
   const T={corrida:'🏁 Corrida',missoes:'🎯 Missões',garagem:'🚗 Garagem',carros:'Trocar de carro',carro:'🛠 '+MODELS[me.model].name,ajustes:'Suspensão e desempenho',visual:'🎨 Visual',pecas:'🔧 Peças',ft:'📟 FuelTech',oficina:'💰 Oficina e bônus',config:'⚙ Configurações'};
-  const nav=a=>'<nav>'+a.map(([fn,n,d],i)=>`<button style="--i:${i}" onclick="${fn}"><b>${n}</b><small>${d}</small></button>`).join('')+'</nav>';
+  const nav=a=>(TAB==='menu'?'<nav class=main>':'<nav>')+a.map(([fn,n,d],i)=>`<button style="--i:${i}" onclick="${fn}"><b>${n}</b><small>${d}</small></button>`).join('')+'</nav>';
   const back={visual:'carro',pecas:'carro',ft:'carro',ajustes:'carro',carro:'garagem',carros:'garagem',oficina:'garagem'}[TAB]||'menu';
   let h=TAB==='menu'?nav([["tab('corrida')",'Corrida','Correr, apostar e modo grau'],["tab('missoes')",'Missões','Rivais, missões do dia e metas'],["tab('garagem')",'Garagem','Carros, ajustes e oficina'],['enterOnline()','Online','Correr com amigos'],["tab('config')",'Configurações','Som, câmera e câmbio']]):
     '<div class="top">'+btn(0,`tab('${back}')`,'‹ Voltar')+'<b>'+T[TAB]+'</b></div>';
@@ -916,7 +918,7 @@ function initRace(rs,init){FIN=LEN[init.len??EX.len??1];init={...init,players:in
     Object.assign(c,{slot:p.slot,perfBonus:p.perfBonus||0,brk:init.test?0:(p.risk?1:0),input:{G:0,N:0},m:newM()});out.push(c)});
   const names=['Rex','Zé','Lia'],bs=pl[0].cv/121,models=isMoto(pl[0].model)?shuf(['moto','cb','faisca','poeira','raio']).slice(0,3):shuf(BOTMODELS.filter(m=>m!==pl[0].model&&m!=='moto')),pal=shuf([1,2,3,4,5,6,7,8].filter(i=>i!==pl[0].paint));
   for(let i=0;i<nb;i++){
-    let pts=clamp(init.lvl,6,27)-6;const s=[2,2,2];while(pts>0){const j=(rng()*3)|0;if(s[j]<8){s[j]++;pts--}}
+    let pts=clamp(init.lvl,6,24)-6; /* 3 atributos de 2 a 8: no máximo 18 pontos, mais que isso travava o jogo */const s=[2,2,2];while(pts>0){const j=(rng()*3)|0;if(s[j]<8){s[j]++;pts--}}
     const mdl=models[i],st=(rng()*5)|0,b=mkCar({spd:s[0],acc:s[1],nit:s[2]},pal[i],init.night&&FEATURES.neon?['#ff2bd6','#a6ff00',null][i]:null,i,'Bot '+names[i]+' ('+MODELS[mdl].name+')',1,
       {stripe:FEATURES.stripes?st:0,wing:MODELS[mdl].wing?(i%2):0,model:mdl,skill:.95+rng()*.08});
     b.s0.acc*=1+(bs-1)*.5;b.s0.top*=1+(Math.cbrt(bs)-1)*.5;b.nitX=ST0+(FIN-ST0)*(.3+rng()*.35);
@@ -948,7 +950,7 @@ function stepRace(rs,dt){
       else if(inp.D&&gr>1&&u<GS[gr-1]*1.03){gr--;c.sh=.08;c.jolt=-.6;c.sfx=-1}
     }else if(u>GS[gr]&&gr<6){gr++;c.sh=.18;c.jolt=1;c.sfx=1}else if(gr>1&&u<GS[gr-1]*.85){gr--;c.jolt=-.6;c.sfx=-1}
     c.gear=gr;c.sh=Math.max(0,(c.sh||0)-dt);c.rn=clamp(u/(gr<6?GS[gr]:1.12),.22,1);
-    let a=gas?c.s.acc*.9*clamp(1-Math.pow(u,3),0,1)*[.36,.23,.16,.12,.095,.09][gr-1]*(c.sh?.3:1):0;
+    let a=gas?c.s.acc*.9*clamp(1-Math.pow(u,3),0,1)*[.62,.4,.27,.185,.14,.12][gr-1]*(c.sh?.3:1):0;
     c.vac=racing&&c.v>200&&rs.cars.some(o=>o!==c&&Math.abs(o.lane-c.lane)<2&&o.x-c.x>180&&o.x-c.x<620)?1:0;if(c.vac&&gas)a+=c.s.acc*.14;
     if(man&&gr>1&&u<GS[gr-1]*.8)a*=clamp(.35+.65*u/(GS[gr-1]*.8),.35,1); /* marcha alta demais: motor fraco */
     if(nit){a+=c.s.acc*c.s.np*.45;c.nit=Math.max(0,c.nit-dt*c.s.drain)}
