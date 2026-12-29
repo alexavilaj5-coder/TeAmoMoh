@@ -906,7 +906,7 @@ function engineSound(dt){const A=SND;if(!A||!AC)return;const t=AC.currentTime,se
   if(P.boost&&!A.nos)vib(60);A.nos=P.boost;
   if(P.bump){P.bump=0;burst(.08,110,.4,'lowpass')}
   if(A.gas&&!gas&&A.r>.55)A.pop=.6;A.gas=gas;A.pop=Math.max(0,A.pop-dt);
-  if((A.pop||cut)&&Math.random()<.18){burst(.05,600+Math.random()*900,.4);clientState.parts.push({x:P.x-8,y:P.lane,l:.12,m:.12,col:'255,190,80',sz:5,dy:-12*LS[P.lane]})}}
+  if(A.pop&&Math.random()<.18){burst(.05,600+Math.random()*900,.4);clientState.parts.push({x:P.x-8,y:P.lane,l:.12,m:.12,col:'255,190,80',sz:5,dy:-12*LS[P.lane]})}}
 function beep(f,d,v,type){if(!AC||!me.sound)return;try{const o=AC.createOscillator(),gn=AC.createGain();o.type=type||'square';o.frequency.value=f;gn.gain.value=v||.12;gn.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(gn);gn.connect(sfxOut());o.start();o.stop(AC.currentTime+d)}catch(e){}}
 
 /* physics.js — simulação determinística da corrida (passo fixo + PRNG com seed). Nada aqui toca DOM/som/localStorage. */
@@ -1180,13 +1180,13 @@ let recNovo=0;function flushRec(){if(recNovo){recNovo=0;saveEX()}}
 addEventListener('pagehide',flushRec);addEventListener('visibilitychange',flushRec);
 function wheelie(c){const now=performance.now(),dt=Math.min(.05,(now-(c.wt||now))/1000),MAX=1.52,t=$('gtx');c.wt=now;
  if(c.down>0){c.fell=1;c.gr=Math.min(2.6,(c.gr||0)+dt*5);c.gv=c.gd=0;c.scrape=c.v>30;t.textContent='VIROU! 💥';g.canvas.style.transform=c.v>30?`translate(${Math.random()*8-4}px,${Math.random()*8-4}px)`:'';return}
- if(c.fell){c.fell=c.gr=c.st=0}
+ if(c.fell){c.fell=c.gr=c.wst=0}
  const on=c.v>20&&!c.fin,a=c.gr||0;
  let acc=-4.6*(GRAU[c.model]||1)*(1-a/1.25); /* passou do equilíbrio (1.25) a moto cai pra trás */
  if(on&&keys.W)acc+=6.8;if(a>.55)acc+=Math.sin(now/170)*1.8+Math.sin(now/71); /* balanço */if(keys.R)acc-=7;if(keys.F&&a>0)acc-=4;
  c.gv=((c.gv||0)+acc*dt)*(1-dt*1.6);c.gr=a+c.gv*dt;
  if(c.gr<=0){c.gr=0;c.gv=c.gv<-1.2?-c.gv*.22:0}
- let flip=0;if(c.gr>=MAX){flip=c.gv>1.7;c.gr=MAX;c.gv=0}if(c.gr>=MAX-.06){if((c.st=(c.st||0)+dt)>.35)flip=1}else c.st=0; /* raspou um pouco, virou */
+ let flip=0;if(c.gr>=MAX){flip=c.gv>1.7;c.gr=MAX;c.gv=0}if(c.gr>=MAX-.06){if((c.wst=(c.wst||0)+dt)>.35)flip=1}else c.wst=0; /* raspou um pouco, virou */
  if(flip){vib([90,60,90]);c.flips=(c.flips||0)+1;c.down=2;c.pts=c.pts||0;c.gd=0;beep(60,.4,.3,'sawtooth');return}
  c.scrape=on&&c.gr>MAX-.06;
  if(on&&c.gr>.55)c.nit=Math.min(1,c.nit+dt*(c.scrape?.3:.18)); /* grau bem dado enche o nitro */
